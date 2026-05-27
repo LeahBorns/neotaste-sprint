@@ -10,6 +10,8 @@ import {
   type DetailDeal,
   type ReviewData,
 } from "@/app/lib/data";
+import { addBooking } from "@/app/lib/bookings-store";
+import { hasFriends } from "@/app/lib/friends-store";
 
 // ─── Icons ───────────────────────────────────────────────────────────────────
 
@@ -246,11 +248,37 @@ function TabBar({ active, onSelect }: { active: Tab; onSelect: (t: Tab) => void 
 
 // ─── Deal card ───────────────────────────────────────────────────────────────
 
-function BookDealButton({ isDark }: { isDark: boolean }) {
+function BookDealButton({
+  isDark,
+  restaurantId,
+  restaurantName,
+  dealName,
+  heroImage,
+}: {
+  isDark: boolean;
+  restaurantId: string;
+  restaurantName: string;
+  dealName: string;
+  heroImage: string;
+}) {
   const router = useRouter();
+
+  function handleBook() {
+    addBooking({
+      restaurantId,
+      restaurantName,
+      dealName,
+      image: heroImage,
+      dateLabel: "Today",
+      timeRange: "12:00 – 20:00",
+      redeemable: true,
+    });
+    router.push("/bookings");
+  }
+
   return (
     <button
-      onClick={() => router.push("/bookings")}
+      onClick={handleBook}
       className="w-full py-3 rounded-2xl text-[14px] font-semibold leading-[18px] text-center"
       style={{
         backgroundColor: isDark ? "rgba(83,242,147,0.2)" : "rgba(0,0,0,0.1)",
@@ -262,7 +290,17 @@ function BookDealButton({ isDark }: { isDark: boolean }) {
   );
 }
 
-function DealCard({ deal }: { deal: DetailDeal }) {
+function DealCard({
+  deal,
+  restaurantId,
+  restaurantName,
+  heroImage,
+}: {
+  deal: DetailDeal;
+  restaurantId: string;
+  restaurantName: string;
+  heroImage: string;
+}) {
   const isDark = deal.variant === "dark";
   const chipColor = isDark ? "#53f293" : "#0a0a0a";
   const chipBorder = isDark ? "rgba(83,242,147,0.3)" : "rgba(0,0,0,0.15)";
@@ -348,7 +386,13 @@ function DealCard({ deal }: { deal: DetailDeal }) {
         />
 
         {/* Book deal button */}
-        <BookDealButton isDark={isDark} />
+        <BookDealButton
+          isDark={isDark}
+          restaurantId={restaurantId}
+          restaurantName={restaurantName}
+          dealName={deal.title}
+          heroImage={heroImage}
+        />
       </div>
     </div>
   );
@@ -484,6 +528,11 @@ export default function RestaurantDetailPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>("deals");
   const [saved, setSaved] = useState(false);
+  const [friendsAdded, setFriendsAdded] = useState(false);
+
+  useEffect(() => {
+    setFriendsAdded(hasFriends());
+  }, []);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const dealsRef = useRef<HTMLElement>(null);
@@ -577,7 +626,21 @@ export default function RestaurantDetailPage() {
 
         {/* Restaurant info */}
         <div className="px-4 pt-2 flex flex-col gap-3">
-          {restaurant.badge && <CommunityBadge text={restaurant.badge} />}
+          {friendsAdded && restaurant.friendBadge
+            ? (
+              <div
+                className="self-start inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-full text-[11px] font-medium text-[#0a0a0a] whitespace-nowrap"
+                style={{ border: "1px solid #3ee380", backgroundColor: "#d8ffe7" }}
+              >
+                {restaurant.friendAvatar && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={restaurant.friendAvatar} alt="" className="w-[18px] h-[18px] rounded-full object-cover shrink-0" />
+                )}
+                {restaurant.friendBadge}
+              </div>
+            )
+            : restaurant.badge && <CommunityBadge text={restaurant.badge} />
+          }
           <h1 className="text-[24px] font-bold text-[#0a0a0a] leading-[30px]">{restaurant.name}</h1>
 
           {/* Row 1: rating · category · price */}
@@ -655,7 +718,13 @@ export default function RestaurantDetailPage() {
             </div>
             <div className="flex flex-col gap-3">
               {details.detailDeals.map((deal) => (
-                <DealCard key={deal.id} deal={deal} />
+                <DealCard
+                  key={deal.id}
+                  deal={deal}
+                  restaurantId={id}
+                  restaurantName={restaurant.name}
+                  heroImage={details.gallery[0]}
+                />
               ))}
             </div>
           </section>

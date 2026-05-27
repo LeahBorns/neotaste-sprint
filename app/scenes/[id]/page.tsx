@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { hasFriends } from "@/app/lib/friends-store";
 import { StatusBar } from "@/app/components/StatusBar";
 import { BottomTabBar } from "@/app/components/BottomTabBar";
 import { type SceneRestaurant, type Deal, ALL_SCENES } from "@/app/lib/data";
@@ -132,14 +133,16 @@ function RestaurantListItem({
   isFavourited,
   onToggleFavourite,
   onPress,
+  friendsAdded,
 }: {
   restaurant: SceneRestaurant;
   isFavourited: boolean;
   onToggleFavourite: () => void;
   onPress: () => void;
+  friendsAdded: boolean;
 }) {
   return (
-    <button onClick={onPress} className="flex flex-col gap-2 w-full text-left">
+    <div onClick={onPress} className="flex flex-col gap-2 w-full text-left cursor-pointer">
       <div className="flex items-center gap-3">
         {/* Image with heart overlay */}
         <div className="relative w-24 h-24 rounded-2xl overflow-hidden shrink-0 bg-[#f0f0f0]">
@@ -155,7 +158,21 @@ function RestaurantListItem({
         </div>
         {/* Content */}
         <div className="flex flex-col gap-1.5 flex-1 min-w-0">
-          {restaurant.badge && <CommunityBadge text={restaurant.badge} />}
+          {friendsAdded && restaurant.friendBadge
+            ? (
+              <div
+                className="self-start inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-full text-[11px] font-medium text-[#0a0a0a] whitespace-nowrap"
+                style={{ border: "1px solid #3ee380", backgroundColor: "#d8ffe7" }}
+              >
+                {restaurant.friendAvatar && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={restaurant.friendAvatar} alt="" className="w-[18px] h-[18px] rounded-full object-cover shrink-0" />
+                )}
+                {restaurant.friendBadge}
+              </div>
+            )
+            : restaurant.badge && <CommunityBadge text={restaurant.badge} />
+          }
           <div className="flex flex-col gap-0.5">
             <p className="text-[14px] font-semibold text-[#0a0a0a] leading-[18px] truncate">
               {restaurant.name}
@@ -176,7 +193,7 @@ function RestaurantListItem({
           <DealChip key={deal.label} label={deal.label} variant={deal.variant} />
         ))}
       </div>
-    </button>
+    </div>
   );
 }
 
@@ -188,6 +205,11 @@ export default function SceneListPage() {
   const params = useParams();
   const router = useRouter();
   const [favouriteIds, setFavouriteIds] = useState<string[]>([]);
+  const [friendsAdded, setFriendsAdded] = useState(false);
+
+  useEffect(() => {
+    setFriendsAdded(hasFriends());
+  }, []);
 
   const scene = ALL_SCENES.find((s) => s.id === params.id);
 
@@ -252,6 +274,7 @@ export default function SceneListPage() {
               isFavourited={favouriteIds.includes(r.id)}
               onToggleFavourite={() => toggleFavourite(r.id)}
               onPress={() => router.push(`/restaurant/${r.id}`)}
+              friendsAdded={friendsAdded}
             />
           ))}
         </div>

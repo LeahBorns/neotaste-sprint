@@ -1,16 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { hasFriends, setHasFriends } from "@/app/lib/friends-store";
 import { StatusBar } from "@/app/components/StatusBar";
 import { BottomTabBar } from "@/app/components/BottomTabBar";
 import {
   type Deal,
   type SceneRestaurant,
   type Scene,
+  LATE_NIGHT_SCENE,
   BURGER_SCENE,
   BRUNCH_SCENE,
   ALL_RESTAURANTS,
+  RESTAURANT_DETAILS,
 } from "@/app/lib/data";
 
 // ─── Atoms ───────────────────────────────────────────────────────────────────
@@ -123,116 +126,187 @@ function HomeNavBar() {
 
 // ─── Highlights ──────────────────────────────────────────────────────────────
 
-function SmallAvatarStack({ avatars }: { avatars: string[] }) {
+// Deeper picks from the featured scene — not the top restaurants shown in the row below
+const HIGHLIGHTS_RESTAURANTS = LATE_NIGHT_SCENE.restaurants.slice(3);
+
+function HighlightsCard() {
+  const router = useRouter();
   return (
-    <div className="flex items-center shrink-0">
-      {avatars.map((src, i) => (
-        <div
-          key={src}
-          className="w-[24px] h-[24px] rounded-full overflow-hidden border-[1.5px] border-white shrink-0"
-          style={{ marginLeft: i > 0 ? -8 : 0, zIndex: avatars.length - i }}
+    <div className="bg-[#11301d] rounded-2xl overflow-hidden">
+      {/* Header */}
+      <div className="px-3 pt-3 pb-2 flex flex-col gap-1.5">
+        <span
+          className="self-start px-2 py-0.5 rounded-full text-[11px] font-semibold shrink-0"
+          style={{ border: "1px solid #fff592", color: "#fff592", backgroundColor: "rgba(255,245,146,0.08)" }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} alt="" className="w-full h-full object-cover" />
+          New Scene Match
+        </span>
+        <div>
+          <p className="text-[16px] font-bold text-[#fefefe] leading-[22px]">{LATE_NIGHT_SCENE.title}</p>
+          <p className="text-[12px] font-medium" style={{ color: "rgba(254,254,254,0.65)" }}>
+            Based on top reviews from your community
+          </p>
+        </div>
+      </div>
+
+      {/* Restaurant rows */}
+      {HIGHLIGHTS_RESTAURANTS.map((r, i) => (
+        <div key={r.id}>
+          {i > 0 && (
+            <div className="mx-3 h-px" style={{ backgroundColor: "rgba(255,255,255,0.08)" }} />
+          )}
+          <button onClick={() => router.push(`/restaurant/${r.id}`)} className="px-3 py-2.5 flex gap-3 w-full text-left">
+            {/* Image */}
+            <div className="w-24 h-24 rounded-xl overflow-hidden shrink-0 bg-[#1d5734]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={r.image} alt={r.name} className="w-full h-full object-cover" />
+            </div>
+            {/* Content */}
+            <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+              {/* Community badge */}
+              <div className="self-start inline-flex px-2 py-0.5 bg-[#dff0ff] border border-[#069af1] rounded-full text-[11px] font-medium text-[#0a0a0a] whitespace-nowrap">
+                {r.badge}
+              </div>
+              <div className="flex flex-col gap-0.5">
+              {/* Name */}
+              <p className="text-[14px] font-bold text-[#fefefe] leading-[20px] truncate">{r.name}</p>
+              {/* Meta */}
+              <div className="flex items-center gap-1">
+                <StarIcon />
+                <span className="text-[14px] font-medium" style={{ color: "rgba(254,254,254,0.7)" }}>
+                  {r.rating}
+                </span>
+                <span style={{ color: "rgba(254,254,254,0.35)" }}>·</span>
+                <span className="text-[14px] font-medium truncate" style={{ color: "rgba(254,254,254,0.7)" }}>
+                  {RESTAURANT_DETAILS[r.id]?.category ?? ""}
+                </span>
+                <span style={{ color: "rgba(254,254,254,0.35)" }}>·</span>
+                <span className="text-[14px] font-medium shrink-0" style={{ color: "rgba(254,254,254,0.7)" }}>
+                  {r.distance}
+                </span>
+              </div>
+              </div>
+              {/* Deal chips */}
+              <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {r.deals.map((d) => (
+                  <DealChip key={d.label} label={d.label} variant={d.variant} />
+                ))}
+              </div>
+            </div>
+          </button>
         </div>
       ))}
+
+      {/* Divider before footer */}
+      <div className="mx-3 h-px" style={{ backgroundColor: "rgba(255,255,255,0.08)" }} />
+
+      {/* Footer */}
+      <div className="py-3 text-center">
+        <span className="text-[12px] font-medium" style={{ color: "rgba(254,254,254,0.65)" }}>
+          See all {LATE_NIGHT_SCENE.restaurants.length} restaurants in this scene
+        </span>
+      </div>
     </div>
   );
 }
 
-function HighlightsCard() {
-  return (
-    <div className="relative bg-[#11301d] rounded-2xl overflow-hidden" style={{ minHeight: 210 }}>
+// ─── Friend highlight card ────────────────────────────────────────────────────
 
-      {/* Food photo — bleeds in from top-right */}
-      <div
-        className="absolute top-0 h-[152px] overflow-hidden rounded-tr-2xl"
-        style={{ left: "63%", right: 0 }}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src="/images/brunch-restaurant-1.jpg"
-          alt=""
-          className="w-full h-full object-cover"
+function FriendHighlightCard() {
+  const router = useRouter();
+  const restaurant = ALL_RESTAURANTS.find((r) => r.id === "ottos-burger")!;
+  const details = RESTAURANT_DETAILS["ottos-burger"];
+
+  return (
+    <div className="bg-[#11301d] rounded-2xl overflow-hidden">
+      {/* Header: photo bleed + gradient + friend content */}
+      <div className="relative h-[138px] overflow-hidden">
+        <div className="absolute top-[-12px] right-0 w-[160px] h-[175px]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/burger-restaurant-1.jpg" alt="" className="w-full h-full object-cover" />
+        </div>
+        <div
+          className="absolute inset-0"
+          style={{ background: "linear-gradient(to right, #11301d 52%, rgba(17,48,29,0.88) 68%, rgba(17,48,29,0) 100%)" }}
         />
+        <div className="absolute inset-0 px-3 flex flex-col justify-center gap-2">
+          <span
+            className="self-start px-2 py-0.5 rounded-full text-[12px] font-semibold text-[#fefefe] shrink-0 whitespace-nowrap"
+            style={{ border: "1px solid #53f293", backgroundColor: "rgba(83,242,147,0.2)" }}
+          >
+            Friend · Amongst Friends
+          </span>
+          <p className="text-[14px] font-bold text-[#fefefe] leading-[20px]">
+            &ldquo;Best burger I&apos;ve had yet! Get one now&rdquo;
+          </p>
+          <div className="flex items-center gap-1.5">
+            <div className="w-[18px] h-[18px] rounded-full overflow-hidden shrink-0">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/images/avatar-1.jpg" alt="" className="w-full h-full object-cover" />
+            </div>
+            <span className="text-[12px] font-medium text-[#fefefe]">Tina</span>
+            <span className="text-[12px] font-medium" style={{ color: "rgba(254,254,254,0.5)" }}>·</span>
+            <span className="text-[12px] font-medium" style={{ color: "rgba(254,254,254,0.65)" }}>May 15, 2026</span>
+          </div>
+        </div>
       </div>
 
-      {/* Gradient: dark green on left fades photo out */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background: "linear-gradient(to right, #11301d 52%, rgba(17,48,29,0.85) 65%, transparent 88%)",
-        }}
-      />
+      {/* Divider */}
+      <div className="h-px" style={{ backgroundColor: "rgba(255,255,255,0.08)" }} />
 
-      {/* Content */}
-      <div className="relative z-10 p-3 flex flex-col gap-3">
-
-        {/* Top row: chip + small avatars */}
-        <div className="flex items-center gap-2">
-          <span
-            className="px-2 py-1 rounded-full text-[12px] font-semibold text-[#fefefe] shrink-0"
-            style={{
-              backgroundColor: "rgba(254,254,254,0.2)",
-              border: "1px solid rgba(254,254,254,0.7)",
-            }}
+      {/* Restaurant row — same style as community card rows */}
+      <button onClick={() => router.push("/restaurant/ottos-burger")} className="w-full px-3 py-2.5 flex gap-3 text-left">
+        <div className="w-24 h-24 rounded-xl overflow-hidden shrink-0 bg-[#1d5734]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/images/burger-restaurant-1.jpg" alt={restaurant.name} className="w-full h-full object-cover" />
+        </div>
+        <div className="flex flex-col gap-1.5 flex-1 min-w-0">
+          <div
+            className="self-start inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-full text-[11px] font-medium text-[#0a0a0a] whitespace-nowrap shrink-0"
+            style={{ border: "1px solid #3ee380", backgroundColor: "#d8ffe7" }}
           >
-            Community · Slow Sunday Mornings
-          </span>
-          <SmallAvatarStack
-            avatars={["/images/avatar-1.jpg", "/images/avatar-2.jpg", "/images/avatar-3.jpg"]}
-          />
-        </div>
-
-        {/* Headline + subtext */}
-        <div className="flex flex-col gap-0.5">
-          <p className="text-[14px] font-bold text-[#fefefe] leading-5">
-            12 tasters like you went this week
-          </p>
-          <p className="text-[12px] font-medium" style={{ color: "rgba(254,254,254,0.8)" }}>
-            4 said &ldquo;Would go back&rdquo;
-          </p>
-        </div>
-
-        {/* Restaurant glass block */}
-        <div
-          className="rounded-2xl p-3 flex flex-col gap-2"
-          style={{ backgroundColor: "#1D5734" }}
-        >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/avatar-1.jpg" alt="" className="w-[18px] h-[18px] rounded-full object-cover shrink-0" />
+            Tina&apos;s top pick
+          </div>
           <div className="flex flex-col gap-0.5">
-            <p className="text-[16px] font-bold text-[#fefefe] leading-5 tracking-[0.25px]">
-              Camping Coffee im Kaufmannshaus
-            </p>
-            <div className="flex items-center gap-1 flex-wrap">
+            <p className="text-[14px] font-bold text-[#fefefe] leading-[20px] truncate">{restaurant.name}</p>
+            <div className="flex items-center gap-1">
               <StarIcon />
-              <span className="text-[14px] font-medium" style={{ color: "rgba(254,254,254,0.7)" }}>
-                4,8
-              </span>
-              <span className="text-[14px] font-medium" style={{ color: "rgba(254,254,254,0.7)" }}>
-                (143)
-              </span>
-              <span style={{ color: "rgba(254,254,254,0.5)" }}>·</span>
-              <span className="text-[14px] font-medium" style={{ color: "rgba(254,254,254,0.7)" }}>
-                Café, Drinks
-              </span>
-              <span style={{ color: "rgba(254,254,254,0.5)" }}>·</span>
-              <span className="text-[14px] font-medium" style={{ color: "rgba(254,254,254,0.7)" }}>
-                4,5 km
-              </span>
+              <span className="text-[14px] font-medium" style={{ color: "rgba(254,254,254,0.7)" }}>{restaurant.rating}</span>
+              <span style={{ color: "rgba(254,254,254,0.35)" }}>·</span>
+              <span className="text-[14px] font-medium truncate" style={{ color: "rgba(254,254,254,0.7)" }}>{details?.category}</span>
+              <span style={{ color: "rgba(254,254,254,0.35)" }}>·</span>
+              <span className="text-[14px] font-medium shrink-0" style={{ color: "rgba(254,254,254,0.7)" }}>{restaurant.distance}</span>
             </div>
           </div>
-          <div className="flex gap-1.5">
-            <DealChip label="2for1 Coffee" variant="green" />
-            <DealChip label="Free Drink" variant="green" />
+          <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {restaurant.deals.map((d) => (
+              <DealChip key={d.label} label={d.label} variant={d.variant} />
+            ))}
           </div>
         </div>
-
-      </div>
+      </button>
     </div>
   );
 }
 
 // ─── Social badges ───────────────────────────────────────────────────────────
+
+function FriendBadge({ text, avatar, absolute = true }: { text: string; avatar?: string; absolute?: boolean }) {
+  return (
+    <div
+      className={`${absolute ? "absolute top-3 left-1.5 z-10 max-w-[calc(100%-12px)]" : "self-start"} inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded-full text-[11px] font-medium text-[#0a0a0a] whitespace-nowrap overflow-hidden`}
+      style={{ border: "1px solid #3ee380", backgroundColor: "#d8ffe7" }}
+    >
+      {avatar && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={avatar} alt="" className="w-[18px] h-[18px] rounded-full object-cover shrink-0" />
+      )}
+      {text}
+    </div>
+  );
+}
 
 function CommunityBadge({ text, absolute = true }: { text: string; absolute?: boolean }) {
   return (
@@ -250,15 +324,21 @@ function SceneCard({
   restaurant,
   isFavourited,
   onToggleFavourite,
+  friendsAdded,
 }: {
   restaurant: SceneRestaurant;
   isFavourited: boolean;
   onToggleFavourite: () => void;
+  friendsAdded: boolean;
 }) {
+  const router = useRouter();
   return (
-    <div className="relative flex flex-col gap-2 w-[220px] shrink-0">
+    <div
+      onClick={() => router.push(`/restaurant/${restaurant.id}`)}
+      className="relative flex flex-col gap-2 w-[248px] shrink-0 text-left cursor-pointer"
+    >
       {/* Image */}
-      <div className="relative h-[168px] rounded-2xl overflow-hidden bg-[#f0f0f0]">
+      <div className="relative h-[175px] rounded-2xl overflow-hidden bg-[#f0f0f0]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={restaurant.image}
@@ -266,15 +346,18 @@ function SceneCard({
           className="w-full h-full object-cover"
         />
         <button
-          onClick={onToggleFavourite}
+          onClick={(e) => { e.stopPropagation(); onToggleFavourite(); }}
           className="absolute bottom-2 right-2 w-7 h-7 flex items-center justify-center"
           aria-label={isFavourited ? "Remove from favourites" : "Add to favourites"}
         >
           <HeartIcon filled={isFavourited} size={18} />
         </button>
       </div>
-      {/* Community badge (overlays image top-left) */}
-      {restaurant.badge && <CommunityBadge text={restaurant.badge} />}
+      {/* Badge: friend (post-invite) or community */}
+      {friendsAdded && restaurant.friendBadge
+        ? <FriendBadge text={restaurant.friendBadge} avatar={restaurant.friendAvatar} />
+        : restaurant.badge && <CommunityBadge text={restaurant.badge} />
+      }
       {/* Card content */}
       <div className="flex flex-col gap-0.5">
         <p className="text-[14px] font-bold text-[#1c1d28] truncate leading-[20px]">
@@ -302,10 +385,12 @@ function SceneRow({
   scene,
   favouriteIds,
   onToggle,
+  friendsAdded,
 }: {
   scene: Scene;
   favouriteIds: string[];
   onToggle: (id: string) => void;
+  friendsAdded: boolean;
 }) {
   const router = useRouter();
   return (
@@ -325,6 +410,7 @@ function SceneRow({
               restaurant={r}
               isFavourited={favouriteIds.includes(r.id)}
               onToggleFavourite={() => onToggle(r.id)}
+              friendsAdded={friendsAdded}
             />
           ))}
         </div>
@@ -335,7 +421,7 @@ function SceneRow({
 
 // ─── Invite banner ───────────────────────────────────────────────────────────
 
-function InviteBanner() {
+function InviteBanner({ onInvite }: { onInvite?: () => void }) {
   return (
     <div className="relative h-[142px] rounded-2xl overflow-hidden bg-[#11301d]">
       {/* Background photo */}
@@ -361,7 +447,10 @@ function InviteBanner() {
           <br />
           friend you invite!
         </p>
-        <button className="self-start px-4 py-3 bg-[#53f293] rounded-2xl text-[14px] font-semibold text-[#0a0a0a] leading-[18px]">
+        <button
+          onClick={onInvite}
+          className="self-start px-4 py-3 bg-[#53f293] rounded-2xl text-[14px] font-semibold text-[#0a0a0a] leading-[18px]"
+        >
           Invite friends
         </button>
       </div>
@@ -469,7 +558,18 @@ function MyFavourites({
 // ─── Page ────────────────────────────────────────────────────────────────────
 
 export default function HomePage() {
+  const router = useRouter();
   const [favouriteIds, setFavouriteIds] = useState<string[]>([]);
+  const [friendsAdded, setFriendsAdded] = useState(false);
+
+  useEffect(() => {
+    setFriendsAdded(hasFriends());
+  }, []);
+
+  function handleInvite() {
+    setHasFriends();
+    setFriendsAdded(true);
+  }
 
   function toggleFavourite(id: string) {
     setFavouriteIds((prev) =>
@@ -496,12 +596,22 @@ export default function HomePage() {
           </p>
         </div>
 
-        {/* Highlights */}
+        {/* Highlights — friend card replaces community card after first invite */}
         <div className="flex flex-col gap-2.5 mb-8">
-          <SectionHeader title="This weeks Highlights" />
+          <SectionHeader title="This weeks Highlights" onShowAll={() => router.push("/discover?scenes=1")} />
           <div className="px-4">
-            <HighlightsCard />
+            {friendsAdded ? <FriendHighlightCard /> : <HighlightsCard />}
           </div>
+        </div>
+
+        {/* Late night scene — featured scene, top picks shown here */}
+        <div className="mb-8">
+          <SceneRow
+            scene={{ ...LATE_NIGHT_SCENE, restaurants: LATE_NIGHT_SCENE.restaurants.slice(0, 3) }}
+            favouriteIds={favouriteIds}
+            onToggle={toggleFavourite}
+            friendsAdded={friendsAdded}
+          />
         </div>
 
         {/* Burger scene */}
@@ -510,6 +620,7 @@ export default function HomePage() {
             scene={BURGER_SCENE}
             favouriteIds={favouriteIds}
             onToggle={toggleFavourite}
+            friendsAdded={friendsAdded}
           />
         </div>
 
@@ -519,13 +630,16 @@ export default function HomePage() {
             scene={BRUNCH_SCENE}
             favouriteIds={favouriteIds}
             onToggle={toggleFavourite}
+            friendsAdded={friendsAdded}
           />
         </div>
 
-        {/* Invite banner */}
-        <div className="px-4 mb-8">
-          <InviteBanner />
-        </div>
+        {/* Invite banner — hidden once friends are added */}
+        {!friendsAdded && (
+          <div className="px-4 mb-8">
+            <InviteBanner onInvite={handleInvite} />
+          </div>
+        )}
 
         {/* My Favourites */}
         <div className="mb-8">

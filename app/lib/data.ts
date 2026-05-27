@@ -13,6 +13,8 @@ export interface SceneRestaurant {
   reviews: string;
   distance: string;
   badge?: string;
+  friendBadge?: string;
+  friendAvatar?: string;
   deals: Deal[];
 }
 
@@ -123,6 +125,8 @@ export const BRUNCH_SCENE: Scene = {
       reviews: "143",
       distance: "200m",
       badge: "12 people like you went this month",
+      friendBadge: "Tina tried this",
+      friendAvatar: "/images/avatar-1.jpg",
       deals: [
         { label: "2for1 Coffee", variant: "green" },
         { label: "Free Drink", variant: "green" },
@@ -154,12 +158,90 @@ export const BRUNCH_SCENE: Scene = {
   ],
 };
 
-export const ALL_SCENES: Scene[] = [BURGER_SCENE, BRUNCH_SCENE];
+export const LATE_NIGHT_SCENE: Scene = {
+  id: "late-night",
+  title: "Late Night Snacks",
+  tagline: "8 night owls in your area would come back",
+  avatars: ["/images/avatar-2.jpg", "/images/avatar-3.jpg", "/images/avatar-4.jpg"],
+  restaurants: [
+    // ── Top picks — shown in scene row ───────────────────────────────────────
+    {
+      id: "ottos-burger",
+      name: "Otto's Burger - Schanzenstraße",
+      image: "/images/burger-restaurant-1.jpg",
+      rating: "4.9",
+      reviews: "940",
+      distance: "1.2 km",
+      badge: "Most Redeemed after 10pm",
+      friendBadge: "Tina's top pick",
+      friendAvatar: "/images/avatar-1.jpg",
+      deals: [
+        { label: "FREE Drink", variant: "green" },
+        { label: "FREE Fries", variant: "green" },
+      ],
+    },
+    {
+      id: "hans-im-gluck",
+      name: "Hans im Glück",
+      image: "/images/burger-restaurant-3.jpg",
+      rating: "4.7",
+      reviews: "621",
+      distance: "1.8 km",
+      badge: "82% would come back",
+      deals: [{ label: "2for1 Burgers", variant: "green" }],
+    },
+    {
+      id: "peter-pane",
+      name: "Peter Pane Altona",
+      image: "/images/burger-restaurant-2.jpg",
+      rating: "4.8",
+      reviews: "312",
+      distance: "800m",
+      badge: "Open until midnight",
+      friendBadge: "Marco's pick",
+      friendAvatar: "/images/avatar-2.jpg",
+      deals: [
+        { label: "1€ Burger", variant: "mustard" },
+        { label: "Free Drink", variant: "mustard" },
+      ],
+    },
+    // ── Deeper picks — shown in highlights card ───────────────────────────────
+    {
+      id: "burgerlich",
+      name: "Bürgerlich Hamburg",
+      image: "/images/burger-restaurant-5.jpg",
+      rating: "4.6",
+      reviews: "278",
+      distance: "2.1 km",
+      badge: "Booked 9× this week",
+      deals: [{ label: "2for1 Smash Burger", variant: "green" }],
+    },
+    {
+      id: "burger-boutique",
+      name: "Burger Boutique",
+      image: "/images/burger-restaurant-6.jpg",
+      rating: "4.5",
+      reviews: "134",
+      distance: "1.6 km",
+      badge: "Trending with night owls",
+      deals: [
+        { label: "FREE Fries", variant: "green" },
+        { label: "2for1 Burger", variant: "mustard" },
+      ],
+    },
+  ],
+};
 
-export const ALL_RESTAURANTS: SceneRestaurant[] = [
-  ...BURGER_SCENE.restaurants,
-  ...BRUNCH_SCENE.restaurants,
-];
+export const ALL_SCENES: Scene[] = [LATE_NIGHT_SCENE, BURGER_SCENE, BRUNCH_SCENE];
+
+// Deduplicate across scenes — first occurrence (LATE_NIGHT_SCENE) wins for shared IDs
+const _restaurantMap = new Map<string, SceneRestaurant>();
+for (const scene of ALL_SCENES) {
+  for (const r of scene.restaurants) {
+    if (!_restaurantMap.has(r.id)) _restaurantMap.set(r.id, r);
+  }
+}
+export const ALL_RESTAURANTS: SceneRestaurant[] = [..._restaurantMap.values()];
 
 // ─── Restaurant detail data ───────────────────────────────────────────────────
 
@@ -437,5 +519,87 @@ export const RESTAURANT_DETAILS: Record<string, RestaurantDetail> = {
     neighborhood: "St Georg (2,3 km away)",
     hours: "Closes at 17:00",
     isOpen: false,
+  },
+  "burgerlich": {
+    gallery: [
+      "/images/burger-restaurant-5.jpg",
+      "/images/burger-restaurant-6.jpg",
+      "/images/burger-detail-2.jpg",
+      "/images/burger-detail-3.jpg",
+    ],
+    category: "Burger",
+    priceLevel: 2,
+    detailDeals: [
+      {
+        id: "2for1-smash",
+        title: "2for1 Smash Burger",
+        description: "Order any two smash burgers and pay only for the pricier one. Any combination from the menu.",
+        variant: "dark",
+        avgValue: "€26",
+        availability: "Limited",
+        redemptionBadge: "Redeemed 9x this week",
+      },
+    ],
+    reviews: [
+      {
+        id: "r1",
+        name: "Felix",
+        avatarColor: "#53f293",
+        avatarInitial: "F",
+        rating: 5,
+        timeAgo: "5 days ago",
+        text: "Best smash burger in Hamburg, hands down. The late-night crowd gives it great energy.",
+        likes: 9,
+      },
+    ],
+    address: "Lerchenstraße 43, 22767 Hamburg",
+    neighborhood: "Altona (2,1 km away)",
+    hours: "Closes at 01:00",
+    isOpen: true,
+  },
+  "burger-boutique": {
+    gallery: [
+      "/images/burger-restaurant-6.jpg",
+      "/images/burger-restaurant-5.jpg",
+      "/images/burger-detail-3.jpg",
+      "/images/burger-detail-4.jpg",
+    ],
+    category: "Burger",
+    priceLevel: 2,
+    detailDeals: [
+      {
+        id: "free-fries",
+        title: "FREE Fries",
+        description: "Complimentary portion of fries with any burger order. Upgrade to loaded fries for €2.",
+        variant: "dark",
+        avgValue: "€5",
+        availability: "90 days",
+        redemptionBadge: "Redeemed 12x this week",
+      },
+      {
+        id: "2for1-burger",
+        title: "2for1 Burger",
+        description: "Order any two burgers and get the cheaper one free.",
+        variant: "green",
+        avgValue: "€22",
+        availability: "Limited",
+        redemptionBadge: "Redeemed 7x this week",
+      },
+    ],
+    reviews: [
+      {
+        id: "r1",
+        name: "Jana",
+        avatarImage: "/images/avatar-4.jpg",
+        rating: 4,
+        timeAgo: "1 week ago",
+        text: "Small but great burgers. The 2for1 deal is solid value for a late dinner.",
+        likes: 6,
+      },
+    ],
+    address: "Schillerstraße 12, 20255 Hamburg",
+    neighborhood: "Eimsbüttel (1,6 km away)",
+    hours: "Closes at 00:30",
+    isOpen: true,
   },
 };

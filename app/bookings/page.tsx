@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { StatusBar } from "@/app/components/StatusBar";
 import { BottomTabBar } from "@/app/components/BottomTabBar";
+import { getBookings, type StoredBooking } from "@/app/lib/bookings-store";
 
 // ─── Icons ───────────────────────────────────────────────────────────────────
 
@@ -56,19 +57,9 @@ function ChevronRightIcon() {
 
 // ─── Types & data ─────────────────────────────────────────────────────────────
 
-interface Booking {
-  id: string;
-  restaurantId: string;
-  restaurantName: string;
-  dealName: string;
-  image: string;
-  dateLabel: string;
-  timeRange: string;
-  redeemable: boolean;
-  redeemableIn?: string;
-}
+type Booking = StoredBooking;
 
-const UPCOMING: Booking[] = [
+const DEMO_BOOKINGS: Booking[] = [
   {
     id: "b1",
     restaurantId: "camping-coffee",
@@ -182,6 +173,12 @@ type PageTab = "upcoming" | "history";
 
 export default function BookingsPage() {
   const [activeTab, setActiveTab] = useState<PageTab>("upcoming");
+  const [upcoming, setUpcoming] = useState<Booking[]>(DEMO_BOOKINGS);
+
+  useEffect(() => {
+    const stored = getBookings();
+    setUpcoming(stored.length > 0 ? stored : DEMO_BOOKINGS);
+  }, []);
 
   return (
     <>
@@ -213,7 +210,7 @@ export default function BookingsPage() {
         {/* Content */}
         <div className="flex flex-col gap-4 px-4 pt-4 pb-8">
           {activeTab === "upcoming" ? (
-            UPCOMING.map((booking) => (
+            upcoming.map((booking) => (
               <BookingCard key={booking.id} booking={booking} />
             ))
           ) : (
